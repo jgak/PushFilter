@@ -70,10 +70,12 @@ namespace PushFilter
         readonly Application app;
         readonly Store store;
         readonly Watcher watcher;
+        readonly BrowserWatcher browser;
         readonly Settings settings;               // copie de l'interface
         volatile Settings live;                   // copie figée lue par le filtre
         volatile bool paused;
         bool connected, unreadable;
+        string browserProblem;
         DateTime? resumeAt;
         readonly ObservableCollection<HistoryEntry> history;
         readonly DispatcherTimer resumeTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
@@ -93,10 +95,13 @@ namespace PushFilter
             iconOff = new System.Drawing.Icon(Res.Open("off.ico"), WF.SystemInformation.SmallIconSize);
             watcher = new Watcher(process, Decide, delegate { return !paused && live.PreventFlash; });
             watcher.ConnectedChanged += c => app.Dispatcher.BeginInvoke(new Action(delegate { connected = c; Refresh(); }));
+            browser = new BrowserWatcher(Decide, delegate { return !paused && live.FilterBrowser; });
+            browser.Problem += p => app.Dispatcher.BeginInvoke(new Action(delegate { browserProblem = p; Refresh(); }));
             watcher.Unreadable += () => app.Dispatcher.BeginInvoke(new Action(delegate { unreadable = true; Refresh(); }));
         }
 
         public Settings Settings { get { return settings; } }
+        public string BrowserProblem { get { return settings.FilterBrowser ? browserProblem : null; } }
         public ObservableCollection<HistoryEntry> History { get { return history; } }
         public bool Paused { get { return paused; } }
         public bool Connected { get { return connected; } }
@@ -119,6 +124,7 @@ namespace PushFilter
             app.SessionEnding += delegate { Flush(); };
             Refresh();
             watcher.Start();
+            browser.Start();
             if (showWindow) ShowWindow();
         }
 
@@ -144,7 +150,7 @@ namespace PushFilter
             while (history.Count > MaxHistory) history.RemoveAt(history.Count - 1);
             Rule r = settings.Rules.FirstOrDefault(x => x.Id == e.RuleId);
             if (r != null) r.Hits++;
-            if (!e.Blocked && settings.PlaySound) PlaySound();
+            if (!e.Blocked && settings.PlaySound && e.N.Kind != Kind.Browser) PlaySound();
             if (!saveTimer.IsEnabled) saveTimer.Start();
             Refresh();
         }
@@ -178,7 +184,7 @@ namespace PushFilter
         public void Replace(Settings s)
         {
             settings.Rules = s.Rules; settings.DefaultAction = s.DefaultAction; settings.BlockMode = s.BlockMode;
-            settings.PreventFlash = s.PreventFlash; settings.KeepHistory = s.KeepHistory;
+            settings.PreventFlash = s.PreventFlash; settings.FilterBrowser = s.FilterBrowser; settings.KeepHistory = s.KeepHistory;
             settings.PlaySound = s.PlaySound; settings.SoundFile = s.SoundFile ?? "";
             Apply();
         }
@@ -298,6 +304,7 @@ namespace PushFilter
             Option("ModeClose", s => s.BlockMode == BlockMode.CloseLocal, (s, v) => { if (v) s.BlockMode = BlockMode.CloseLocal; });
             Option("ModeDismiss", s => s.BlockMode == BlockMode.DismissRemote, (s, v) => { if (v) s.BlockMode = BlockMode.DismissRemote; });
             Option("PreventFlash", s => s.PreventFlash, (s, v) => s.PreventFlash = v);
+            Option("FilterBrowser", s => s.FilterBrowser, (s, v) => s.FilterBrowser = v);
             Option("PlaySound", s => s.PlaySound, (s, v) => s.PlaySound = v);
             Option("KeepHistory", s => s.KeepHistory, (s, v) => s.KeepHistory = v);
             Option("AutoStart", s => c.AutoStart, (s, v) => c.AutoStart = v);
@@ -379,7 +386,9 @@ namespace PushFilter
             var e = hist.SelectedItem as HistoryEntry;
             if (e == null) return;
             var r = new Rule { Name = e.N.App, KindFilter = (int)e.N.Kind, Action = e.Blocked ? RuleAction.Allow : RuleAction.Block };
-            if (e.N.Kind == Kind.Phone) r.App = new Criterion { Op = Op.Equal, Value = e.N.App };
+            if (e.N.Kind == Kind.Phone || e.N.Kind == Kind.Channel) r.App = new Criterion { Op = Op.Equal, Value = e.N.App };
+            // Pour une chaîne, le titre change à chaque message : le nom suffit.
+            if (e.N.Kind == Kind.Channel) { Add(r); return; }
             // Un « ; » séparerait les valeurs : on garde la partie la plus longue.
             string title = e.N.Title.Split(';').Select(x => x.Trim()).OrderByDescending(x => x.Length).First();
             r.Title = new Criterion { Op = Op.Contains, Value = title };
@@ -418,6 +427,8 @@ namespace PushFilter
             rules.SelectedItem = sel;
             F<TextBlock>("NoRules").Visibility = c.Settings.Rules.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
             F<TextBlock>("NoHistory").Visibility = c.History.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+            F<TextBlock>("BrowserProblem").Text = c.BrowserProblem ?? "";
+            F<TextBlock>("BrowserProblem").Visibility = c.BrowserProblem == null ? Visibility.Collapsed : Visibility.Visible;
             F<TextBox>("SoundFile").Text = c.Settings.SoundFile.Length > 0 ? c.Settings.SoundFile : "Son de Windows";
             F<StackPanel>("SoundPanel").IsEnabled = c.Settings.PlaySound;
             Buttons();

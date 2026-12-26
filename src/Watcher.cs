@@ -256,7 +256,7 @@ namespace PushFilter
 
     static class Native
     {
-        public const uint EVENT_OBJECT_DESTROY = 0x8001, EVENT_OBJECT_SHOW = 0x8002, WM_CLOSE = 0x10;
+        public const uint EVENT_OBJECT_DESTROY = 0x8001, EVENT_OBJECT_SHOW = 0x8002, EVENT_OBJECT_LOCATIONCHANGE = 0x800B, EVENT_OBJECT_UNCLOAKED = 0x8018, WM_CLOSE = 0x10;
         public const int GWL_EXSTYLE = -20, WS_EX_LAYERED = 0x80000;
         public delegate void WinEventProc(IntPtr hook, uint ev, IntPtr hwnd, int idObject, int idChild, uint thread, uint time);
         public delegate bool EnumProc(IntPtr h, IntPtr l);

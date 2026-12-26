@@ -60,7 +60,7 @@
               <ListView.View><GridView AllowsColumnReorder="False">
                 <GridViewColumn Header="Heure" Width="85" DisplayMemberBinding="{Binding TimeLabel}"/>
                 <GridViewColumn Header="Résultat" Width="75" DisplayMemberBinding="{Binding Result}"/>
-                <GridViewColumn Header="Application" Width="125" DisplayMemberBinding="{Binding N.App}"/>
+                <GridViewColumn Header="Appli ou chaîne" Width="125" DisplayMemberBinding="{Binding N.App}"/>
                 <GridViewColumn Header="Titre" Width="170" DisplayMemberBinding="{Binding N.Title}"/>
                 <GridViewColumn Header="Texte" Width="240"><GridViewColumn.CellTemplate><DataTemplate>
                   <TextBlock Text="{Binding N.Text}" MaxHeight="18" TextTrimming="CharacterEllipsis" ToolTip="{Binding N.Text}"/></DataTemplate></GridViewColumn.CellTemplate></GridViewColumn>
@@ -79,6 +79,10 @@
           <RadioButton x:Name="ModeDismiss" GroupName="M" Margin="0,3" Content="La fermer partout, y compris sur le téléphone"/>
           <CheckBox x:Name="PreventFlash" Margin="0,10,0,2" Content="Éviter le clignotement des notifications bloquées"/>
           <TextBlock Style="{DynamicResource Hint}" Margin="20,0,0,0" Text="Chaque notification reste invisible le temps d'être vérifiée, soit une fraction de seconde."/>
+          <TextBlock Style="{DynamicResource H}" Text="Navigateur"/>
+          <CheckBox x:Name="FilterBrowser" Content="Filtrer aussi l'extension Pushbullet de Firefox"/>
+          <TextBlock Style="{DynamicResource Hint}" Margin="20,2,0,0" Text="Une notification bloquée est retirée environ une demi-seconde après son apparition. Firefox n'indique ni la chaîne ni l'extension d'origine : utilisez des règles sur le titre ou le texte. Sans règle, rien n'est bloqué. Les sites web ne sont pas concernés."/>
+          <TextBlock x:Name="BrowserProblem" Margin="20,4,0,0" Foreground="Firebrick" TextWrapping="Wrap"/>
           <TextBlock Style="{DynamicResource H}" Text="Son"/>
           <CheckBox x:Name="PlaySound" Content="Jouer un son pour les notifications affichées"/>
           <TextBlock Style="{DynamicResource Hint}" Margin="20,2,0,6" Text="Le son de Pushbullet ne peut pas être filtré. Désactivez-le dans les réglages de Pushbullet, puis cochez cette case : seules les notifications affichées sonneront."/>

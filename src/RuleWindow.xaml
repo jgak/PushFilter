@@ -10,16 +10,16 @@
         <RadioButton x:Name="ActBlock" Content="Bloquer" Margin="0,0,18,0"/><RadioButton x:Name="ActAllow" Content="Afficher"/></StackPanel>
       <TextBlock Grid.Row="2" Text="Type" VerticalAlignment="Center"/>
       <ComboBox x:Name="KindBox" Grid.Row="2" Grid.Column="1" Width="280" HorizontalAlignment="Left" Margin="0,3" AutomationProperties.Name="Type de notification">
-        <ComboBoxItem Content="Tous"/><ComboBoxItem Content="Notification du téléphone"/><ComboBoxItem Content="SMS"/><ComboBoxItem Content="Push (lien, note, fichier, chaîne)"/></ComboBox>
+        <ComboBoxItem Content="Tous"/><ComboBoxItem Content="Notification du téléphone"/><ComboBoxItem Content="SMS"/><ComboBoxItem Content="Push (lien, note, fichier)"/><ComboBoxItem Content="Chaîne Pushbullet"/><ComboBoxItem Content="Extension Firefox"/></ComboBox>
     </Grid>
     <TextBlock Style="{DynamicResource H}" Text="Conditions"/>
     <TextBlock Style="{DynamicResource Hint}" Margin="0,0,0,8" Text="Tous les champs remplis doivent correspondre. Séparez plusieurs valeurs possibles par un point-virgule : promo; soldes; -50 %. Majuscules et accents sont ignorés."/>
     <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="100"/><ColumnDefinition Width="165"/><ColumnDefinition/></Grid.ColumnDefinitions>
       <Grid.RowDefinitions><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
-      <TextBlock Grid.Row="0" Text="Application" VerticalAlignment="Center"/>
-      <ComboBox x:Name="AppOp" Grid.Row="0" Grid.Column="1" Margin="0,3,8,3" AutomationProperties.Name="Application : comparaison">
+      <TextBlock Grid.Row="0" Text="Appli ou chaîne" VerticalAlignment="Center"/>
+      <ComboBox x:Name="AppOp" Grid.Row="0" Grid.Column="1" Margin="0,3,8,3" AutomationProperties.Name="Appli ou chaîne : comparaison">
         <ComboBoxItem Content="contient"/><ComboBoxItem Content="ne contient pas"/><ComboBoxItem Content="est exactement"/><ComboBoxItem Content="commence par"/><ComboBoxItem Content="expression régulière"/></ComboBox>
-      <TextBox x:Name="AppValue" Grid.Row="0" Grid.Column="2" Margin="0,3" AutomationProperties.Name="Application : valeur"/>
+      <TextBox x:Name="AppValue" Grid.Row="0" Grid.Column="2" Margin="0,3" AutomationProperties.Name="Appli ou chaîne : valeur"/>
       <TextBlock Grid.Row="1" Text="Titre" VerticalAlignment="Center"/>
       <ComboBox x:Name="TitleOp" Grid.Row="1" Grid.Column="1" Margin="0,3,8,3" AutomationProperties.Name="Titre : comparaison">
         <ComboBoxItem Content="contient"/><ComboBoxItem Content="ne contient pas"/><ComboBoxItem Content="est exactement"/><ComboBoxItem Content="commence par"/><ComboBoxItem Content="expression régulière"/></ComboBox>

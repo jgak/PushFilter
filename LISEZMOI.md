@@ -16,6 +16,10 @@ notifications, choisir « bloquer » quand aucune règle ne correspond, puis ajo
 ## Limites
 
 - Le son de Pushbullet ne peut pas être filtré : le désactiver dans Pushbullet et utiliser celui de PushFilter (Options).
+- Navigateurs : seule l'extension Pushbullet de Firefox est prise en charge (Options). Une notification bloquée y est
+  visible environ une demi-seconde. Firefox n'indique ni la chaîne ni l'extension d'origine : une règle doit porter
+  sur le titre ou le texte. Chrome a désactivé l'extension (Manifest V2) ; Opera n'est pas pris en charge.
+- Tant que l'application Pushbullet pour Windows est lancée, l'extension lui laisse presque toutes les notifications.
 - Les bulles de discussion de Pushbullet ne sont pas filtrées, seulement les notifications.
 - Si Pushbullet n'affiche que les titres (réglage de Pushbullet), le texte n'est pas disponible pour les règles.
 - Conçu pour la version 338 de Pushbullet. Si une autre version change ses fenêtres, les notifications s'affichent normalement.

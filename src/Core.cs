@@ -10,7 +10,7 @@ using System.Web.Script.Serialization;
 
 namespace PushFilter
 {
-    public enum Kind { Phone = 0, Sms = 1, Push = 2 }
+    public enum Kind { Phone = 0, Sms = 1, Push = 2, Channel = 3, Browser = 4 }
     public enum RuleAction { Block = 0, Allow = 1 }
     public enum Op { Contains = 0, NotContains = 1, Equal = 2, StartsWith = 3, Regex = 4 }
     // Hide : ferme la fenêtre comme le délai de Pushbullet ; CloseLocal : bouton X ; DismissRemote : bouton « Dismiss ».
@@ -40,11 +40,17 @@ namespace PushFilter
             else if (!context.StartsWith("at ", StringComparison.Ordinal)) n.Device = context;
 
             string mute = buttons.FirstOrDefault(b => b.StartsWith("Mute ", StringComparison.Ordinal));
+            string follow = buttons.FirstOrDefault(b => b.StartsWith("Unfollow ", StringComparison.Ordinal));
             bool phone = mute != null || buttons.Any(b => b == "Reply" || b.StartsWith("Android: ", StringComparison.Ordinal));
 
             if (context.StartsWith("SMS at ", StringComparison.Ordinal))
             {
                 n.Kind = Kind.Sms; n.App = "SMS"; n.Device = ""; n.Title = title;
+            }
+            else if (follow != null)
+            {
+                // Le bouton porte le nom de la chaîne, même quand Pushbullet regroupe (« 3 - Nom de la chaîne »).
+                n.Kind = Kind.Channel; n.App = follow.Substring(9).Trim(); n.Device = ""; n.Title = title;
             }
             else if (phone)
             {
@@ -155,7 +161,7 @@ namespace PushFilter
             {
                 var p = new List<string>();
                 if (KindFilter >= 0) p.Add(Labels.Kinds[KindFilter]);
-                if (!App.IsEmpty) p.Add(App.Describe("application"));
+                if (!App.IsEmpty) p.Add(App.Describe(KindFilter == (int)Kind.Channel ? "nom" : "application"));
                 if (!Title.IsEmpty) p.Add(Title.Describe("titre"));
                 if (!Text.IsEmpty) p.Add(Text.Describe("texte"));
                 if (!Device.IsEmpty) p.Add(Device.Describe("appareil"));
@@ -168,7 +174,7 @@ namespace PushFilter
 
     public static class Labels
     {
-        public static readonly string[] Kinds = { "Téléphone", "SMS", "Push" };
+        public static readonly string[] Kinds = { "Téléphone", "SMS", "Push", "Chaîne", "Extension Firefox" };
         public static string Time(int m) { return (m / 60).ToString("00") + ":" + (m % 60).ToString("00"); }
         public static bool TryTime(string s, out int minutes)
         {
@@ -191,9 +197,10 @@ namespace PushFilter
         public bool KeepHistory { get; set; }
         public bool PlaySound { get; set; }
         public string SoundFile { get; set; }
+        public bool FilterBrowser { get; set; }
         public bool TrayTipShown { get; set; }
 
-        public Settings() { Rules = new List<Rule>(); DefaultAction = RuleAction.Allow; PreventFlash = true; SoundFile = ""; }
+        public Settings() { Rules = new List<Rule>(); DefaultAction = RuleAction.Allow; PreventFlash = true; FilterBrowser = true; SoundFile = ""; }
     }
 
     public class Decision { public bool Block; public Rule Rule; }
@@ -204,7 +211,9 @@ namespace PushFilter
         public static Decision Decide(Settings s, Notification n, DateTime now)
         {
             Rule r = s.Rules.FirstOrDefault(x => x.Enabled && x.Matches(n, now));
-            return new Decision { Rule = r, Block = (r == null ? s.DefaultAction : r.Action) == RuleAction.Block };
+            // Firefox ne dit pas quelle extension parle : sans règle, on ne bloque jamais.
+            RuleAction other = n.Kind == Kind.Browser ? RuleAction.Allow : s.DefaultAction;
+            return new Decision { Rule = r, Block = (r == null ? other : r.Action) == RuleAction.Block };
         }
     }
 
