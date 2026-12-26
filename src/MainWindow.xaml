@@ -1,0 +1,103 @@
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  Title="PushFilter" Width="960" Height="640" MinWidth="760" MinHeight="460" WindowStartupLocation="CenterScreen"
+  Background="#F4F6F6" Foreground="{DynamicResource Ink}" FontFamily="Segoe UI" FontSize="13" UseLayoutRounding="True">
+  <DockPanel Margin="16">
+    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+      <Button x:Name="PauseButton" DockPanel.Dock="Right" Style="{DynamicResource Btn}" Margin="0" Content="Mettre en pause"/>
+      <Ellipse x:Name="Dot" Width="11" Height="11" Fill="Gray" Margin="2,0,9,0" VerticalAlignment="Center"/>
+      <TextBlock x:Name="Status" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+    </DockPanel>
+    <TabControl x:Name="Tabs" Background="White" BorderBrush="{DynamicResource Line}">
+      <TabItem Header="Règles">
+        <DockPanel Margin="12">
+          <StackPanel DockPanel.Dock="Top" Margin="0,0,0,10">
+            <TextBlock Style="{DynamicResource Hint}" Text="Les règles sont lues de haut en bas : la première qui correspond décide."/>
+            <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+              <TextBlock Text="Si aucune règle ne correspond :" VerticalAlignment="Center" Margin="0,0,14,0"/>
+              <RadioButton x:Name="DefaultAllow" Content="afficher" GroupName="D" VerticalAlignment="Center" Margin="0,0,14,0"/>
+              <RadioButton x:Name="DefaultBlock" Content="bloquer" GroupName="D" VerticalAlignment="Center"/>
+            </StackPanel>
+          </StackPanel>
+          <WrapPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
+            <Button x:Name="AddRule" Style="{DynamicResource Primary}" Content="Ajouter une règle"/>
+            <Button x:Name="EditRule" Style="{DynamicResource Btn}" Content="Modifier"/>
+            <Button x:Name="CopyRule" Style="{DynamicResource Btn}" Content="Dupliquer"/>
+            <Button x:Name="DeleteRule" Style="{DynamicResource Btn}" Content="Supprimer"/>
+            <Button x:Name="UpRule" Style="{DynamicResource Btn}" Content="Monter"/>
+            <Button x:Name="DownRule" Style="{DynamicResource Btn}" Content="Descendre"/>
+          </WrapPanel>
+          <Grid>
+            <ListView x:Name="RuleList" BorderBrush="{DynamicResource Line}" ScrollViewer.HorizontalScrollBarVisibility="Auto">
+              <ListView.View><GridView AllowsColumnReorder="False">
+                <GridViewColumn Header="Active" Width="55"><GridViewColumn.CellTemplate><DataTemplate>
+                  <CheckBox IsChecked="{Binding Enabled}" HorizontalAlignment="Center" AutomationProperties.Name="Règle active"/></DataTemplate></GridViewColumn.CellTemplate></GridViewColumn>
+                <GridViewColumn Header="Action" Width="75" DisplayMemberBinding="{Binding ActionLabel}"/>
+                <GridViewColumn Header="Nom" Width="190" DisplayMemberBinding="{Binding Name}"/>
+                <GridViewColumn Header="Condition" Width="430"><GridViewColumn.CellTemplate><DataTemplate>
+                  <TextBlock Text="{Binding Summary}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Summary}"/></DataTemplate></GridViewColumn.CellTemplate></GridViewColumn>
+                <GridViewColumn Header="Utilisée" Width="70" DisplayMemberBinding="{Binding Hits}"/>
+              </GridView></ListView.View>
+            </ListView>
+            <TextBlock x:Name="NoRules" Style="{DynamicResource Hint}" FontSize="13" TextAlignment="Center" HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="430" IsHitTestVisible="False"
+              Text="Aucune règle pour l'instant. Ajoutez-en une ici, ou créez-la depuis une notification reçue, dans l'onglet Historique."/>
+          </Grid>
+        </DockPanel>
+      </TabItem>
+      <TabItem Header="Historique">
+        <DockPanel Margin="12">
+          <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,10">
+            <ComboBox x:Name="HistoryFilter" Width="150" SelectedIndex="0" Margin="0,0,10,0" AutomationProperties.Name="Filtrer l'historique">
+              <ComboBoxItem Content="Toutes"/><ComboBoxItem Content="Affichées"/><ComboBoxItem Content="Bloquées"/></ComboBox>
+            <TextBox x:Name="HistorySearch" Width="240" AutomationProperties.Name="Rechercher" ToolTip="Rechercher dans l'historique"/>
+            <TextBlock Text="Rechercher" Style="{DynamicResource Hint}" VerticalAlignment="Center" Margin="8,0,0,0"/>
+          </StackPanel>
+          <WrapPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
+            <Button x:Name="RuleFromHistory" Style="{DynamicResource Primary}" Content="Créer une règle à partir de cette notification"/>
+            <Button x:Name="ClearHistory" Style="{DynamicResource Btn}" Content="Effacer l'historique"/>
+          </WrapPanel>
+          <Grid>
+            <ListView x:Name="HistoryList" BorderBrush="{DynamicResource Line}">
+              <ListView.View><GridView AllowsColumnReorder="False">
+                <GridViewColumn Header="Heure" Width="85" DisplayMemberBinding="{Binding TimeLabel}"/>
+                <GridViewColumn Header="Résultat" Width="75" DisplayMemberBinding="{Binding Result}"/>
+                <GridViewColumn Header="Application" Width="125" DisplayMemberBinding="{Binding N.App}"/>
+                <GridViewColumn Header="Titre" Width="170" DisplayMemberBinding="{Binding N.Title}"/>
+                <GridViewColumn Header="Texte" Width="240"><GridViewColumn.CellTemplate><DataTemplate>
+                  <TextBlock Text="{Binding N.Text}" MaxHeight="18" TextTrimming="CharacterEllipsis" ToolTip="{Binding N.Text}"/></DataTemplate></GridViewColumn.CellTemplate></GridViewColumn>
+                <GridViewColumn Header="Raison" Width="150" DisplayMemberBinding="{Binding Reason}"/>
+              </GridView></ListView.View>
+            </ListView>
+            <TextBlock x:Name="NoHistory" Style="{DynamicResource Hint}" FontSize="13" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False" Text="Les notifications de Pushbullet apparaîtront ici."/>
+          </Grid>
+        </DockPanel>
+      </TabItem>
+      <TabItem Header="Options">
+        <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel Margin="16,0,16,16" MaxWidth="700" HorizontalAlignment="Left">
+          <TextBlock Style="{DynamicResource H}" Text="Quand une notification est bloquée"/>
+          <RadioButton x:Name="ModeHide" GroupName="M" Margin="0,3" Content="La masquer : elle reste sur le téléphone et dans l'onglet Notifications de Pushbullet"/>
+          <RadioButton x:Name="ModeClose" GroupName="M" Margin="0,3" Content="La fermer sur ce PC, comme avec le bouton X (un push est alors marqué comme lu partout)"/>
+          <RadioButton x:Name="ModeDismiss" GroupName="M" Margin="0,3" Content="La fermer partout, y compris sur le téléphone"/>
+          <CheckBox x:Name="PreventFlash" Margin="0,10,0,2" Content="Éviter le clignotement des notifications bloquées"/>
+          <TextBlock Style="{DynamicResource Hint}" Margin="20,0,0,0" Text="Chaque notification reste invisible le temps d'être vérifiée, soit une fraction de seconde."/>
+          <TextBlock Style="{DynamicResource H}" Text="Son"/>
+          <CheckBox x:Name="PlaySound" Content="Jouer un son pour les notifications affichées"/>
+          <TextBlock Style="{DynamicResource Hint}" Margin="20,2,0,6" Text="Le son de Pushbullet ne peut pas être filtré. Désactivez-le dans les réglages de Pushbullet, puis cochez cette case : seules les notifications affichées sonneront."/>
+          <StackPanel x:Name="SoundPanel" Orientation="Horizontal" Margin="20,0,0,0">
+            <TextBox x:Name="SoundFile" Width="330" IsReadOnly="True" Margin="0,0,8,0" AutomationProperties.Name="Fichier du son"/>
+            <Button x:Name="BrowseSound" Style="{DynamicResource Btn}" Content="Choisir…"/>
+            <Button x:Name="DefaultSound" Style="{DynamicResource Btn}" Content="Par défaut"/>
+            <Button x:Name="TestSound" Style="{DynamicResource Btn}" Content="Écouter"/>
+          </StackPanel>
+          <TextBlock Style="{DynamicResource H}" Text="Général"/>
+          <CheckBox x:Name="AutoStart" Margin="0,3" Content="Lancer PushFilter au démarrage de Windows"/>
+          <CheckBox x:Name="KeepHistory" Margin="0,3" Content="Conserver l'historique après la fermeture"/>
+          <TextBlock Style="{DynamicResource Hint}" Margin="20,0,0,0" Text="L'historique est alors écrit en clair sur ce PC, y compris les codes reçus par SMS. Sinon, il reste en mémoire et disparaît à la fermeture."/>
+          <TextBlock Style="{DynamicResource H}" Text="Sauvegarde des réglages"/>
+          <StackPanel Orientation="Horizontal">
+            <Button x:Name="Export" Style="{DynamicResource Btn}" Content="Exporter…"/><Button x:Name="Import" Style="{DynamicResource Btn}" Content="Importer…"/>
+          </StackPanel>
+        </StackPanel></ScrollViewer>
+      </TabItem>
+    </TabControl>
+  </DockPanel>
+</Window>

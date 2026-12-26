@@ -1,0 +1,51 @@
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  Title="Règle" Width="640" SizeToContent="Height" ResizeMode="NoResize" ShowInTaskbar="False" WindowStartupLocation="CenterOwner"
+  Background="White" Foreground="{DynamicResource Ink}" FontFamily="Segoe UI" FontSize="13" UseLayoutRounding="True">
+  <StackPanel Margin="20">
+    <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="100"/><ColumnDefinition/></Grid.ColumnDefinitions>
+      <Grid.RowDefinitions><RowDefinition/><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
+      <TextBlock Text="Nom" VerticalAlignment="Center"/><TextBox x:Name="RuleName" Grid.Column="1" Margin="0,3" AutomationProperties.Name="Nom de la règle"/>
+      <TextBlock Grid.Row="1" Text="Action" VerticalAlignment="Center"/>
+      <StackPanel Grid.Row="1" Grid.Column="1" Orientation="Horizontal" Margin="0,7">
+        <RadioButton x:Name="ActBlock" Content="Bloquer" Margin="0,0,18,0"/><RadioButton x:Name="ActAllow" Content="Afficher"/></StackPanel>
+      <TextBlock Grid.Row="2" Text="Type" VerticalAlignment="Center"/>
+      <ComboBox x:Name="KindBox" Grid.Row="2" Grid.Column="1" Width="280" HorizontalAlignment="Left" Margin="0,3" AutomationProperties.Name="Type de notification">
+        <ComboBoxItem Content="Tous"/><ComboBoxItem Content="Notification du téléphone"/><ComboBoxItem Content="SMS"/><ComboBoxItem Content="Push (lien, note, fichier, chaîne)"/></ComboBox>
+    </Grid>
+    <TextBlock Style="{DynamicResource H}" Text="Conditions"/>
+    <TextBlock Style="{DynamicResource Hint}" Margin="0,0,0,8" Text="Tous les champs remplis doivent correspondre. Séparez plusieurs valeurs possibles par un point-virgule : promo; soldes; -50 %. Majuscules et accents sont ignorés."/>
+    <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="100"/><ColumnDefinition Width="165"/><ColumnDefinition/></Grid.ColumnDefinitions>
+      <Grid.RowDefinitions><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
+      <TextBlock Grid.Row="0" Text="Application" VerticalAlignment="Center"/>
+      <ComboBox x:Name="AppOp" Grid.Row="0" Grid.Column="1" Margin="0,3,8,3" AutomationProperties.Name="Application : comparaison">
+        <ComboBoxItem Content="contient"/><ComboBoxItem Content="ne contient pas"/><ComboBoxItem Content="est exactement"/><ComboBoxItem Content="commence par"/><ComboBoxItem Content="expression régulière"/></ComboBox>
+      <TextBox x:Name="AppValue" Grid.Row="0" Grid.Column="2" Margin="0,3" AutomationProperties.Name="Application : valeur"/>
+      <TextBlock Grid.Row="1" Text="Titre" VerticalAlignment="Center"/>
+      <ComboBox x:Name="TitleOp" Grid.Row="1" Grid.Column="1" Margin="0,3,8,3" AutomationProperties.Name="Titre : comparaison">
+        <ComboBoxItem Content="contient"/><ComboBoxItem Content="ne contient pas"/><ComboBoxItem Content="est exactement"/><ComboBoxItem Content="commence par"/><ComboBoxItem Content="expression régulière"/></ComboBox>
+      <TextBox x:Name="TitleValue" Grid.Row="1" Grid.Column="2" Margin="0,3" AutomationProperties.Name="Titre : valeur"/>
+      <TextBlock Grid.Row="2" Text="Texte" VerticalAlignment="Center"/>
+      <ComboBox x:Name="TextOp" Grid.Row="2" Grid.Column="1" Margin="0,3,8,3" AutomationProperties.Name="Texte : comparaison">
+        <ComboBoxItem Content="contient"/><ComboBoxItem Content="ne contient pas"/><ComboBoxItem Content="est exactement"/><ComboBoxItem Content="commence par"/><ComboBoxItem Content="expression régulière"/></ComboBox>
+      <TextBox x:Name="TextValue" Grid.Row="2" Grid.Column="2" Margin="0,3" AutomationProperties.Name="Texte : valeur"/>
+      <TextBlock Grid.Row="3" Text="Appareil" VerticalAlignment="Center"/>
+      <ComboBox x:Name="DeviceOp" Grid.Row="3" Grid.Column="1" Margin="0,3,8,3" AutomationProperties.Name="Appareil : comparaison">
+        <ComboBoxItem Content="contient"/><ComboBoxItem Content="ne contient pas"/><ComboBoxItem Content="est exactement"/><ComboBoxItem Content="commence par"/><ComboBoxItem Content="expression régulière"/></ComboBox>
+      <TextBox x:Name="DeviceValue" Grid.Row="3" Grid.Column="2" Margin="0,3" AutomationProperties.Name="Appareil : valeur"/>
+      <TextBlock Grid.Row="4" Text="N'importe où" VerticalAlignment="Center"/>
+      <ComboBox x:Name="AnyOp" Grid.Row="4" Grid.Column="1" Margin="0,3,8,3" AutomationProperties.Name="N'importe où : comparaison">
+        <ComboBoxItem Content="contient"/><ComboBoxItem Content="ne contient pas"/><ComboBoxItem Content="est exactement"/><ComboBoxItem Content="commence par"/><ComboBoxItem Content="expression régulière"/></ComboBox>
+      <TextBox x:Name="AnyValue" Grid.Row="4" Grid.Column="2" Margin="0,3" AutomationProperties.Name="N'importe où : valeur"/>
+    </Grid>
+    <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+      <CheckBox x:Name="UseHours" Content="Seulement entre" VerticalAlignment="Center"/>
+      <TextBox x:Name="FromTime" Width="60" Margin="10,0" AutomationProperties.Name="Heure de début"/><TextBlock Text="et" VerticalAlignment="Center"/>
+      <TextBox x:Name="ToTime" Width="60" Margin="10,0" AutomationProperties.Name="Heure de fin"/>
+    </StackPanel>
+    <TextBlock x:Name="Preview" Style="{DynamicResource Hint}" Margin="0,16,0,0" MinHeight="34"/>
+    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,10,0,0">
+      <Button x:Name="Ok" Style="{DynamicResource Primary}" Content="Enregistrer" IsDefault="True"/>
+      <Button Style="{DynamicResource Btn}" Margin="0" Content="Annuler" IsCancel="True"/>
+    </StackPanel>
+  </StackPanel>
+</Window>
