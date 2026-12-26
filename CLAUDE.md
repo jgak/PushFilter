@@ -23,3 +23,8 @@ Ici un push publie seulement le code : **il ne déploie rien**, contrairement à
 - Ajouter les fichiers un par un. `tests/` et `dist/` restent hors du dépôt.
 - Message en anglais : un titre, un paragraphe par thème, puis « Why : … ». Une espace avant chaque « : » et « ; »,
   aucun point de ponctuation, pas de `!`, `$` ni d'accent grave, aucune ligne « Co-Authored-By ».
+
+## Releases (seulement si on le demande)
+Aligner `AssemblyVersion` (`src/Ui.cs`) sur la version, puis pousser un tag annoté `vX.Y.Z` : GitHub Actions
+(`.github/workflows/release.yml`) compile et publie `PushFilter.exe`. Le corps du message du tag, en français, sert de notes.
+Vérifier ensuite que la release est en ligne et que le fichier téléchargé se lance.

@@ -4,7 +4,9 @@ Filtre les notifications que Pushbullet affiche sous Windows 10 et 11.
 
 ## Utilisation
 
-1. Lancer `dist\PushFilter.exe` (Pushbullet doit être ouvert). L'icône verte apparaît près de l'horloge.
+1. Télécharger `PushFilter.exe` depuis la [dernière version](https://github.com/jgak/PushFilter/releases/latest), le ranger
+   dans un dossier définitif et le lancer (Pushbullet doit être ouvert). L'icône verte apparaît près de l'horloge.
+   Le fichier n'est pas signé : Windows peut afficher un avertissement au premier lancement.
 2. Créer une règle dans l'onglet Règles, ou depuis une notification reçue dans l'onglet Historique.
 3. Dans Options, cocher le lancement au démarrage de Windows.
 
