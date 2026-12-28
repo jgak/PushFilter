@@ -22,7 +22,7 @@ using WF = System.Windows.Forms;
 
 [assembly: AssemblyTitle("PushFilter")]
 [assembly: AssemblyDescription("Filtre les notifications affichées par Pushbullet")]
-[assembly: AssemblyVersion("1.0.0.0")]
+[assembly: AssemblyVersion("1.0.1.0")]
 
 namespace PushFilter
 {
