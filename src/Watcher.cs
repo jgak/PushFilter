@@ -22,6 +22,11 @@ namespace PushFilter
         readonly BlockingCollection<IntPtr> queue = new BlockingCollection<IntPtr>();
         readonly HashSet<IntPtr> seen = new HashSet<IntPtr>();
         readonly ConcurrentDictionary<IntPtr, DateTime> masked = new ConcurrentDictionary<IntPtr, DateTime>();
+        readonly ConcurrentDictionary<IntPtr, DateTime> blocked = new ConcurrentDictionary<IntPtr, DateTime>();
+        readonly object maskLock = new object();
+        readonly HashSet<IntPtr> pending = new HashSet<IntPtr>(); // masquées, région pas encore posée
+        readonly BlockingCollection<Action> regions = new BlockingCollection<Action>();
+        readonly AutoResetEvent wakeFader = new AutoResetEvent(false);
         readonly Native.WinEventProc proc;
         readonly Dictionary<int, IntPtr> hooks = new Dictionary<int, IntPtr>();
         Dispatcher dispatcher;
@@ -38,6 +43,8 @@ namespace PushFilter
 
         public void Start()
         {
+            new Thread(RegionLoop) { IsBackground = true, Name = "region" }.Start();
+            new Thread(FadeLoop) { IsBackground = true, Name = "fade", Priority = ThreadPriority.Highest }.Start();
             var hookThread = new Thread(HookLoop) { IsBackground = true, Name = "hook", Priority = ThreadPriority.Highest };
             hookThread.SetApartmentState(ApartmentState.STA);
             hookThread.Start();
@@ -53,7 +60,10 @@ namespace PushFilter
                 foreach (IntPtr h in hooks.Values) Native.UnhookWinEvent(h);
                 hooks.Clear();
             }));
-            foreach (IntPtr h in masked.Keys) Unmask(h);
+            foreach (IntPtr h in masked.Keys) if (!blocked.ContainsKey(h)) Unmask(h);
+            var done = new ManualResetEvent(false);
+            regions.Add(delegate { done.Set(); });
+            done.WaitOne(2000);
         }
 
         void HookLoop()
@@ -62,11 +72,18 @@ namespace PushFilter
             var attach = new DispatcherTimer(DispatcherPriority.Normal) { Interval = TimeSpan.FromSeconds(2) };
             attach.Tick += delegate { Attach(); };
             attach.Start();
-            // Filet de sécurité : jamais de notification laissée invisible. Délai large, car une rafale peut occuper Pushbullet plusieurs secondes.
+            // Filet de sécurité : jamais de notification laissée invisible sans décision. Délai large, car une rafale peut occuper
+            // Pushbullet plusieurs secondes. Une notification bloquée n'est jamais remontrée : on redemande sa fermeture.
             var safety = new DispatcherTimer(DispatcherPriority.Normal) { Interval = TimeSpan.FromMilliseconds(500) };
             safety.Tick += delegate
             {
-                foreach (var kv in masked) if (DateTime.UtcNow - kv.Value > TimeSpan.FromSeconds(10)) Unmask(kv.Key);
+                DateTime now = DateTime.UtcNow;
+                foreach (var kv in masked) if (!blocked.ContainsKey(kv.Key) && now - kv.Value > TimeSpan.FromSeconds(30)) Unmask(kv.Key);
+                foreach (var kv in blocked) if (now - kv.Value > TimeSpan.FromSeconds(10))
+                {
+                    blocked[kv.Key] = now;
+                    Native.PostMessage(kv.Key, Native.WM_CLOSE, IntPtr.Zero, IntPtr.Zero);
+                }
             };
             safety.Start();
             Attach();
@@ -83,11 +100,11 @@ namespace PushFilter
             {
                 Native.UnhookWinEvent(hooks[gone]);
                 hooks.Remove(gone);
-                seen.Clear();
+                seen.Clear(); masked.Clear(); blocked.Clear();
             }
             foreach (int id in ids.Where(i => !hooks.ContainsKey(i)))
             {
-                IntPtr h = Native.SetWinEventHook(Native.EVENT_OBJECT_DESTROY, Native.EVENT_OBJECT_SHOW, IntPtr.Zero, proc, (uint)id, 0, 0);
+                IntPtr h = Native.SetWinEventHook(Native.EVENT_OBJECT_CREATE, Native.EVENT_OBJECT_SHOW, IntPtr.Zero, proc, (uint)id, 0, 0);
                 if (h == IntPtr.Zero) continue;
                 hooks[id] = h;
                 int pid = id;
@@ -108,43 +125,110 @@ namespace PushFilter
             if (ev == Native.EVENT_OBJECT_DESTROY)
             {
                 DateTime d;
-                seen.Remove(hwnd); masked.TryRemove(hwnd, out d);
+                seen.Remove(hwnd); masked.TryRemove(hwnd, out d); blocked.TryRemove(hwnd, out d);
             }
+            else if (ev == Native.EVENT_OBJECT_CREATE) OnCreate(hwnd);
             else if (ev == Native.EVENT_OBJECT_SHOW) OnShow(hwnd);
+        }
+
+        // Dès la création, avant que la fenêtre n'arrive à l'écran.
+        void OnCreate(IntPtr hwnd)
+        {
+            if (maskFirst() && MayBecomeNotification(hwnd)) Mask(hwnd);
         }
 
         void OnShow(IntPtr hwnd)
         {
-            if (seen.Contains(hwnd) || !LooksLikeNotification(hwnd)) return;
+            if (seen.Contains(hwnd)) return;
+            if (!LooksLikeNotification(hwnd)) { Unmask(hwnd); return; }
             seen.Add(hwnd);
             if (maskFirst()) Mask(hwnd);
             queue.Add(hwnd);
         }
 
-        // Premier tri rapide ; la confirmation vient de la lecture du contenu.
-        static bool LooksLikeNotification(IntPtr hwnd)
+        // À la création, la largeur n'est pas encore fixée. Les menus et bulles d'aide ont le style WS_POPUP, pas les notifications.
+        static bool MayBecomeNotification(IntPtr hwnd)
         {
             var sb = new StringBuilder(256);
             Native.GetClassName(hwnd, sb, 256);
             if (!sb.ToString().StartsWith("HwndWrapper[", StringComparison.Ordinal)) return false;
             if (Native.GetWindowTextLength(hwnd) > 0) return false;
             int ex = Native.GetWindowLong(hwnd, Native.GWL_EXSTYLE);
-            if ((ex & Native.WS_EX_LAYERED) == 0) return false;
+            return (ex & Native.WS_EX_LAYERED) != 0 && (Native.GetWindowLong(hwnd, Native.GWL_STYLE) & Native.WS_POPUP) == 0;
+        }
+
+        // Premier tri rapide ; la confirmation vient de la lecture du contenu.
+        static bool LooksLikeNotification(IntPtr hwnd)
+        {
+            if (!MayBecomeNotification(hwnd)) return false;
             Native.RECT r; Native.GetWindowRect(hwnd, out r);
             double width = (r.Right - r.Left) / Native.SystemScale;
             return width > 330 && width < 350; // largeur fixe de 340 dans Pushbullet
         }
 
-        // Une région vide rend la fenêtre invisible sans changer son état pour Pushbullet.
+        // Deux moyens se complètent :
+        // - la transparence agit tout de suite, même si Pushbullet est occupé, mais il l'annule en redessinant la fenêtre ;
+        // - la région vide tient jusqu'au bout, mais n'est posée que lorsque Pushbullet répond.
+        // La transparence est donc répétée jusqu'à ce que la région soit en place.
         void Mask(IntPtr h)
         {
-            masked[h] = DateTime.UtcNow;
-            Native.SetWindowRgn(h, Native.CreateRectRgn(0, 0, 0, 0), true);
+            bool already;
+            lock (maskLock)
+            {
+                already = masked.ContainsKey(h);
+                masked[h] = DateTime.UtcNow;
+                if (!already) pending.Add(h);
+                Native.SetOpacity(h, 0);
+            }
+            if (already) return;
+            wakeFader.Set();
+            regions.Add(delegate
+            {
+                Native.SetWindowRgn(h, Native.CreateRectRgn(0, 0, 0, 0), true);
+                lock (maskLock) pending.Remove(h);
+            });
         }
+
         void Unmask(IntPtr h)
         {
-            DateTime d;
-            if (masked.TryRemove(h, out d) && Native.IsWindow(h)) Native.SetWindowRgn(h, IntPtr.Zero, true);
+            lock (maskLock)
+            {
+                DateTime d;
+                if (!masked.TryRemove(h, out d)) return;
+                pending.Remove(h);
+            }
+            regions.Add(delegate
+            {
+                if (!Native.IsWindow(h)) return;
+                Native.SetOpacity(h, 255);
+                Native.SetWindowRgn(h, IntPtr.Zero, true);
+            });
+        }
+
+        // Fil à part : poser une région attend la réponse de Pushbullet. Un seul fil, pour garder l'ordre masquer puis montrer.
+        void RegionLoop()
+        {
+            foreach (Action a in regions.GetConsumingEnumerable()) a();
+        }
+
+        void FadeLoop()
+        {
+            while (true)
+            {
+                wakeFader.WaitOne();
+                Native.timeBeginPeriod(1);
+                while (true)
+                {
+                    lock (maskLock)
+                    {
+                        pending.RemoveWhere(h => !Native.IsWindow(h));
+                        if (pending.Count == 0) break;
+                        foreach (IntPtr h in pending) Native.SetOpacity(h, 0);
+                    }
+                    Thread.Sleep(1);
+                }
+                Native.timeEndPeriod(1);
+            }
         }
 
         void WorkLoop()
@@ -163,9 +247,9 @@ namespace PushFilter
                     if (p == null) { if (Native.IsWindow(hwnd) && Unreadable != null) Unreadable(); continue; }
                     if (!p.IsNotification) continue;
                     Verdict v = decide(p.Content);
-                    if (v.Block) { closing = true; p.Close(v.Mode); }
+                    if (v.Block) { closing = true; blocked[hwnd] = DateTime.UtcNow; p.Close(v.Mode); if (!Native.IsWindow(hwnd)) { DateTime d; blocked.TryRemove(hwnd, out d); } }
                 }
-                catch (Exception ex) { closing = false; Trace.WriteLine(ex); }
+                catch (Exception ex) { DateTime d; closing = false; blocked.TryRemove(hwnd, out d); Trace.WriteLine(ex); }
                 finally { if (!closing) Unmask(hwnd); }
             }
         }
@@ -256,8 +340,8 @@ namespace PushFilter
 
     static class Native
     {
-        public const uint EVENT_OBJECT_DESTROY = 0x8001, EVENT_OBJECT_SHOW = 0x8002, EVENT_OBJECT_LOCATIONCHANGE = 0x800B, EVENT_OBJECT_UNCLOAKED = 0x8018, WM_CLOSE = 0x10;
-        public const int GWL_EXSTYLE = -20, WS_EX_LAYERED = 0x80000;
+        public const uint EVENT_OBJECT_CREATE = 0x8000, EVENT_OBJECT_DESTROY = 0x8001, EVENT_OBJECT_SHOW = 0x8002, EVENT_OBJECT_LOCATIONCHANGE = 0x800B, EVENT_OBJECT_UNCLOAKED = 0x8018, WM_CLOSE = 0x10;
+        public const int GWL_EXSTYLE = -20, GWL_STYLE = -16, WS_EX_LAYERED = 0x80000, WS_POPUP = unchecked((int)0x80000000);
         public delegate void WinEventProc(IntPtr hook, uint ev, IntPtr hwnd, int idObject, int idChild, uint thread, uint time);
         public delegate bool EnumProc(IntPtr h, IntPtr l);
         [StructLayout(LayoutKind.Sequential)] public struct RECT { public int Left, Top, Right, Bottom; }
@@ -272,6 +356,16 @@ namespace PushFilter
         [DllImport("user32.dll")] public static extern bool IsWindow(IntPtr h);
         [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
         [DllImport("user32.dll")] public static extern int SetWindowRgn(IntPtr h, IntPtr rgn, bool redraw);
+        [StructLayout(LayoutKind.Sequential)] struct BLENDFUNCTION { public byte Op, Flags, Alpha, Format; }
+        [DllImport("user32.dll")] static extern bool UpdateLayeredWindow(IntPtr h, IntPtr dst, IntPtr pos, IntPtr size, IntPtr src, IntPtr srcPos, uint key, ref BLENDFUNCTION blend, uint flags);
+        // Ne change que l'opacité ; n'attend pas le programme propriétaire de la fenêtre. Sans effet si elle n'a encore rien dessiné.
+        public static void SetOpacity(IntPtr h, byte alpha)
+        {
+            var b = new BLENDFUNCTION { Alpha = alpha, Format = 1 };
+            UpdateLayeredWindow(h, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, 0, ref b, 2);
+        }
+        [DllImport("winmm.dll")] public static extern uint timeBeginPeriod(uint ms);
+        [DllImport("winmm.dll")] public static extern uint timeEndPeriod(uint ms);
         [DllImport("gdi32.dll")] public static extern IntPtr CreateRectRgn(int l, int t, int r, int b);
         [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
         [DllImport("user32.dll")] static extern IntPtr GetDC(IntPtr h);
